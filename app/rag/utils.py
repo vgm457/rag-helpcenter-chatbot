@@ -1,6 +1,7 @@
 
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -25,3 +26,8 @@ def read_jsonl(path: Path) -> List[Dict[str, Any]]:
             if line:
                 rows.append(json.loads(line))
     return rows
+
+
+def normalize_citations(text: str) -> str:
+    # Convert "[1][2]" -> "[1,2]"
+    return re.sub(r"\]\s*\[", ",", text)

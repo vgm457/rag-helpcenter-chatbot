@@ -14,6 +14,7 @@ class Settings(BaseModel):
     # OpenAI
     openai_api_key: str | None = None
     openai_embedding_model: str = "text-embedding-3-small"
+    openai_chat_model: str = "gpt-4o-mini"
 
     # Pinecone
     pinecone_api_key: str | None = None
@@ -22,6 +23,11 @@ class Settings(BaseModel):
     pinecone_region: str = "us-east-1"   # free tier often limited
     pinecone_metric: str = "cosine"      # recommended for OpenAI embeddings
     pinecone_namespace: str = "dev"
+
+    # Rag
+    rag_top_k_retrieve: int = 8
+    rag_top_k_final: int = 3
+    rag_score_threshold: float = 0.45
 
 
 settings = Settings()
