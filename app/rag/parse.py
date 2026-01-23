@@ -1,6 +1,3 @@
-# app/rag/parse.py (HTML → structured sections)
-from __future__ import annotations
-
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List

@@ -1,5 +1,4 @@
-from __future__ import annotations
-
+import logging
 import os
 from typing import List
 
@@ -7,6 +6,8 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -28,13 +29,19 @@ def embed_texts(texts: List[str], model: str | None = None, batch_size: int = 64
     Notes:
     - For `text-embedding-3-small`, embedding dimension is 1536 by default.
     """
+    logger.debug("embed_texts start texts=%d batch_size=%d model=%s", len(texts), batch_size, model)
+
     client = get_openai_client()
     model = model or settings.openai_embedding_model
 
     vectors: List[List[float]] = []
     for i in range(0, len(texts), batch_size):
         batch = texts[i : i + batch_size]
-        resp = client.embeddings.create(model=model, input=batch)
+        try:
+            resp = client.embeddings.create(model=model, input=batch)
+        except Exception as e:
+            logger.exception("openai_embeddings_failed batch_size=%d error=%s", len(batch), str(e))
+            raise
         # OpenAI returns data aligned with inputs
         vectors.extend([d.embedding for d in resp.data])
     return vectors

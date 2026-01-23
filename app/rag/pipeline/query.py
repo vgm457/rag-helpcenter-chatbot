@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import argparse
 
 from app.rag.adapters.embeddings import embed_texts

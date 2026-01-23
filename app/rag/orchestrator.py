@@ -1,5 +1,4 @@
-from __future__ import annotations
-
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List
@@ -7,9 +6,12 @@ from typing import Any, Dict, List
 from openai import OpenAI
 
 from app.core.config import settings
+from app.core.errors import AppError
 from app.rag.adapters.embeddings import embed_texts, get_openai_client
 from app.rag.adapters.pinecone_store import query
 from app.rag.utils import normalize_citations
+
+logger = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "answer.md"
 
@@ -45,9 +47,25 @@ def retrieve_sources(question: str) -> List[Source]:
     Retrieve relevant chunks from Pinecone for a user question.
     Applies filtering + top-k trimming.
     """
-    q_vec = embed_texts([question])[0]
+    try:
+        q_vec = embed_texts([question])[0]
+    except Exception as e:
+        raise AppError(
+            code="embedding_upstream_error",
+            message="Failed to embed the query.",
+            status_code=502,
+        ) from e
 
-    matches = query(q_vec, top_k=settings.rag_top_k_retrieve)
+    try:
+        matches = query(q_vec, top_k=settings.rag_top_k_retrieve)
+    except Exception as e:
+        logger.exception("pinecone_query_failed")
+        raise AppError(
+            code="vector_store_unavailable",
+            message="Vector store query failed.",
+            status_code=503,
+        ) from e
+
     matches = _filter_matches(matches)
     matches = matches[: settings.rag_top_k_final]
 
@@ -93,23 +111,33 @@ def answer_question(question: str) -> Dict[str, Any]:
     - call LLM
     - return answer + sources
     """
+    q = question.strip()
+    if not q:
+        raise AppError(code="bad_request", message="Question cannot be empty.", status_code=400)
+
     sources = retrieve_sources(question)
+    logger.info(
+        "retrieval_complete sources=%d top1_score=%.4f",
+        len(sources),
+        sources[0].score if sources else 0.0,
+    )
 
     if not sources:
-        return {
-            "answer": "I couldn't find relevant information in the provided help center content.",
-            "sources": [],
-            "reason": "no_matches",
-        }
+        raise AppError(
+            code="not_found",
+            message="I couldn't find relevant information in the provided help center content.",
+            status_code=404,
+        )
 
     top1 = sources[0].score
     if top1 < settings.rag_score_threshold:
-        return {
-            "answer": "I couldn't find this in the provided help center content.",
-            "sources": [],
-            "reason": "low_confidence",
-            "top_score": top1,
-        }
+        raise AppError(
+            code="low_confidence",
+            message="I couldn't find this in the provided help center content.",
+            status_code=404,
+            details={"top_score": top1},
+        )
+    logger.info("low_confidence top1_score=%.4f threshold=%.4f", top1, settings.rag_score_threshold)
 
     context = _build_context(sources)
 
@@ -118,13 +146,21 @@ def answer_question(question: str) -> Dict[str, Any]:
     template = load_prompt_template()
     prompt = template.format(context=context, question=question)
 
-    resp = client.chat.completions.create(
-        model=settings.openai_chat_model,
-        messages=[
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.0,
-    )
+    try:
+        resp = client.chat.completions.create(
+            model=settings.openai_chat_model,
+            messages=[
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.0,
+        )
+    except Exception as e:
+        logger.exception("llm_call_failed")
+        raise AppError(
+            code="llm_upstream_error",
+            message="Failed to generate an answer from the language model.",
+            status_code=502,
+        ) from e
 
     answer = resp.choices[0].message.content or ""
     answer = normalize_citations(answer.strip())

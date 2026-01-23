@@ -1,5 +1,4 @@
-from __future__ import annotations
-
+import logging
 import os
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -7,6 +6,8 @@ from dotenv import load_dotenv
 from pinecone import Pinecone, ServerlessSpec
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -58,6 +59,7 @@ def upsert_vectors(
         namespace: Pinecone namespace (defaults to settings)
         batch_size: Upsert batch size
     """
+    logger.info("pinecone_upsert start items=%d namespace=%s batch_size=%d", len(items), namespace, batch_size)
     namespace = namespace or settings.pinecone_namespace
     pc = get_pinecone_client()
     index = pc.Index(settings.pinecone_index_name)
@@ -66,7 +68,12 @@ def upsert_vectors(
         batch = items[i : i + batch_size]
         # Pinecone expects list of dicts or tuples; dict is explicit:
         vectors = [{"id": _id, "values": vec, "metadata": meta} for (_id, vec, meta) in batch]
-        index.upsert(vectors=vectors, namespace=namespace)
+        try:
+            index.upsert(vectors=vectors, namespace=namespace)
+        except Exception as e:
+            logger.exception("pinecone_upsert_failed batch_size=%d namespace=%s error=%s",
+                             len(vectors), namespace, str(e))
+            raise
 
 
 def query(
@@ -79,11 +86,16 @@ def query(
 
     Returns list of matches with 'score' and 'metadata'.
     """
+    logger.debug("pinecone_query top_k=%d namespace=%s", top_k, namespace)
     namespace = namespace or settings.pinecone_namespace
     pc = get_pinecone_client()
     index = pc.Index(settings.pinecone_index_name)
 
-    res = index.query(vector=vector, top_k=top_k, include_metadata=True, namespace=namespace)
+    try:
+        res = index.query(vector=vector, top_k=top_k, include_metadata=True, namespace=namespace)
+    except Exception as e:
+        logger.exception("pinecone_query_failed top_k=%d namespace=%s error=%s", top_k, namespace, str(e))
+        raise
     # res.matches is a list of Match objects; convert to plain dicts
     return [{"id": m.id, "score": float(m.score), "metadata": dict(m.metadata or {})} for m in res.matches]
 
