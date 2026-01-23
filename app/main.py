@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from app.core.errors import AppError, app_error_handler, unhandled_exception_handler
-from app.core.middleware import RequestLoggingMiddleware
+from app.core.logging import RequestLoggingMiddleware
 from app.rag.orchestrator import answer_question
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s")
