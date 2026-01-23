@@ -1,27 +1,14 @@
 from __future__ import annotations
 
 import argparse
-import json
 from dataclasses import asdict
-from pathlib import Path
 from typing import List
 
 from app.core.config import settings
 from app.rag.chunking import chunk_sections
 from app.rag.fetch import fetch_html
 from app.rag.parse import article_to_json, parse_help_center_article
-
-
-def write_json(path: Path, obj) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
-
-
-def write_jsonl(path: Path, rows) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
-        for r in rows:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+from app.rag.utils import write_json, write_jsonl
 
 
 def main(urls: List[str]) -> None:

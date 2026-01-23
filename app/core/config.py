@@ -1,11 +1,27 @@
 from pathlib import Path
 
+from dotenv import load_dotenv
 from pydantic import BaseModel
+
+load_dotenv()
 
 
 class Settings(BaseModel):
+    # paths
     data_raw_dir: Path = Path("data/raw")
     data_processed_dir: Path = Path("data/processed")
+
+    # OpenAI
+    openai_api_key: str | None = None
+    openai_embedding_model: str = "text-embedding-3-small"
+
+    # Pinecone
+    pinecone_api_key: str | None = None
+    pinecone_index_name: str = "rag-helpcenter"
+    pinecone_cloud: str = "aws"
+    pinecone_region: str = "us-east-1"   # free tier often limited
+    pinecone_metric: str = "cosine"      # recommended for OpenAI embeddings
+    pinecone_namespace: str = "dev"
 
 
 settings = Settings()

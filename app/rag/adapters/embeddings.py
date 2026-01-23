@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+import os
+from typing import List
+
+from dotenv import load_dotenv
+from openai import OpenAI
+
+from app.core.config import settings
+
+load_dotenv()
+
+
+def get_openai_client() -> OpenAI:
+    """
+    Create an OpenAI client (reads OPENAI_API_KEY from env if not set in settings).
+    """
+    api_key = settings.openai_api_key or os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("Missing OPENAI_API_KEY (set env var or settings.openai_api_key).")
+    return OpenAI(api_key=api_key)
+
+
+def embed_texts(texts: List[str], model: str | None = None, batch_size: int = 64) -> List[List[float]]:
+    """
+    Embed a list of texts using OpenAI embeddings.
+
+    Notes:
+    - For `text-embedding-3-small`, embedding dimension is 1536 by default.
+    """
+    client = get_openai_client()
+    model = model or settings.openai_embedding_model
+
+    vectors: List[List[float]] = []
+    for i in range(0, len(texts), batch_size):
+        batch = texts[i : i + batch_size]
+        resp = client.embeddings.create(model=model, input=batch)
+        # OpenAI returns data aligned with inputs
+        vectors.extend([d.embedding for d in resp.data])
+    return vectors
