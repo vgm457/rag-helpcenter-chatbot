@@ -1,0 +1,31 @@
+{
+  "url": "https://help.typeform.com/hc/en-us/articles/27703634781076-Add-a-Multi-Question-Page-to-your-form",
+  "title": "Add a Multi-Question Page to your form",
+  "sections": [
+    {
+      "heading": "Overview",
+      "level": 2,
+      "text": "Traditionally, our forms have been designed to show one question at a time. This makes them feel more conversational and increases engagement. But sometimes, you might want to streamline your form by asking multiple questions on the same page. By adding a Multi-Question Page to your form, you can do just that.\n\nWhen you add a Multi-Question page to your form, here's how questions will be displayed to your respondents."
+    },
+    {
+      "heading": "Supported question types",
+      "level": 2,
+      "text": "- Checkbox\n- Date\n- Dropdown\n- Email\n- Legal\n- Long Text\n- Multiple Choice\n- NPS\n- Number\n- Opinion Scale\n- Phone Number\n- Ranking\n- Rating\n- Short Text\n- Statement\n- Website\n- Yes/No"
+    },
+    {
+      "heading": "How to add a Multi-Question Page to your form",
+      "level": 2,
+      "text": "1. Go to the form you want to edit and click + Add content .\n\n2. Select Multi-Question Page from the question menu.\n\nNote ! If you don't see Multi-Question Page in the content menu, please follow the instructions in this article on how to add multiple questions to a form page .\n\n3. A new page will be added to your form where you can add as many questions as you like. To begin with, write your question header and a description.\n\nNote ! The question header of your Multi-Question Page won't be included in downloaded results. You'll only see results for each question within your Multi-Question Page. This is because the header doesn't collect results from your respondents.\n\n4. Click the dropdown arrow next to your header. You’ll notice a Short Text question has been added automatically.\n\nIf you want to change the question type from Short Text to another question type, go to the question settings in the right-hand sidebar and choose a question type from the dropdown menu.\n\n5. Write your first question.\n\n6. Then click + Add content to add another question.\n\n7. You can change your question settings in the right-hand sidebar. For example, depending on your question type, you can make the question required or set a character limit for responses.\n\n8. Once you’ve added all the questions you want, you’re done!\n\nIf you want to add more questions to your form outside of the Multi-Question page, click + Add content and select a question type.\n\nIf you select a question type that's compatible with the Multi-Question Page (see the top of this article for a full list of supported question types), it'll be placed in the Multi-Question Page by default, but you can move it by clicking and dragging it out of the Multi-Question Page.\n\nYou can also click on the question type icons and drag them around to change the order within the Multi-Question Page.\n\nSimilarly, you can drag and drop compatible question types into your Multi-Question Page.\n\n9. If you want to add logic to your form, head to the Workflow panel to add Branching rules and conditions to your Multi-Question Page.\n\nYou can select the individual questions within your Multi-Question page to send your respondents down different paths or to segment your audience.\n\nAnd voilà! Here’s how our Multi-Question Page will look to our respondents.\n\n10. Once you’ve collected some responses, go to the Results panel to see your data. Answers to each question on a Multi-Question Page will be shown as standalone answers in your results, just like in forms with only one question per page.\n\n11. Similarly, when you connect a form containing a Multi-Question Page to another tool, it works just like with any other question type. You can map each question from the Multi-Question Page to a different field in the integration.\n\nCheck out all our integrations here ."
+    },
+    {
+      "heading": "FAQ",
+      "level": 2,
+      "text": "Can I add a Partial Submit Point after the Multi-Question Page?\n\nYou can add a Partial Submit Point after the Multi-Question Page, just like with any other question type. However, you can't add a Partial Submit Point after a specific question within your Multi-Question Page.\n\nDoes the Multi-Question Page support Data Enrichment ?\n\nYes. You can collect enrichment data with an email question in the Multi-Question Page if it is the first email question of your form.\n\nCan I use Logic with the Multi-Question Page?\n\nYes. You can use Logic to direct respondents to a Multi-Question page or use answers provided in the Multi-Question Page in Logic rules.\n\nCan I add a score or create an outcome quiz with the Multi-Question Page?\n\nNo. Currently, adding a score or creating an outcome quiz is not supported with the Multi-Question Page.\n\nIf you want to create an umbrella question with sub-questions on separate pages, check out our Question Group feature.\n\nCan I embed a Multi-Question Page in an email?\n\nNo. Launching your form in an email with the Multi-Question Page as your first question is currently not supported."
+    },
+    {
+      "heading": "Related articles",
+      "level": 2,
+      "text": "- Use branching logic to show relevant questions\n- Question Groups\n- Multiple Choice question\n- Contact Info question type\n- Can I build conditions or 'skip logic' into typeforms?"
+    }
+  ]
+}

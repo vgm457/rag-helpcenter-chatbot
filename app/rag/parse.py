@@ -1,0 +1,167 @@
+# app/rag/parse.py (HTML → structured sections)
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Dict, List
+
+from bs4 import BeautifulSoup, NavigableString, Tag
+
+
+@dataclass
+class Section:
+    heading: str
+    level: int
+    text: str
+
+
+@dataclass
+class ParsedArticle:
+    url: str
+    title: str
+    sections: List[Section]
+
+
+def _get_main_content_node(soup: BeautifulSoup) -> Tag:
+    """
+    Heuristic: Zendesk/Help Center pages usually have an <article> or a main content container.
+    Try a few common patterns; fallback to <body>.
+    """
+    # Most robust first
+    for selector in [
+        "article",
+        "main",
+        "div.article-body",
+        "div.article-content",
+        "div#main-content",
+    ]:
+        node = soup.select_one(selector)
+        if isinstance(node, Tag):
+            return node
+    return soup.body if soup.body else soup
+
+
+def _extract_title(soup: BeautifulSoup) -> str:
+    h1 = soup.find(["h1"])
+    if h1 and h1.get_text(strip=True):
+        return h1.get_text(" ", strip=True)
+    if soup.title and soup.title.get_text(strip=True):
+        return soup.title.get_text(" ", strip=True)
+    return "Untitled"
+
+
+def _as_markdownish_text(nodes: List[Tag]) -> str:
+    """
+    Convert a list of tags into readable plain text while preserving:
+    - paragraphs
+    - lists
+    - inline code blocks (via backticks)
+    """
+    lines: List[str] = []
+
+    def handle_node(n: Tag) -> None:
+        name = n.name.lower()
+
+        if name in {"p"}:
+            txt = n.get_text(" ", strip=True)
+            if txt:
+                lines.append(txt)
+                lines.append("")  # blank line
+
+        elif name in {"ul", "ol"}:
+            items = n.find_all("li", recursive=False) or n.find_all("li")
+            for li in items:
+                li_txt = li.get_text(" ", strip=True)
+                if li_txt:
+                    lines.append(f"- {li_txt}")
+            lines.append("")
+
+        elif name in {"pre", "code"}:
+            txt = n.get_text("\n", strip=True)
+            if txt:
+                lines.append(f"`{txt}`")
+                lines.append("")
+
+        elif name in {"blockquote"}:
+            txt = n.get_text(" ", strip=True)
+            if txt:
+                lines.append(f"> {txt}")
+                lines.append("")
+
+        else:
+            # default: treat as paragraph-ish
+            txt = n.get_text(" ", strip=True)
+            if txt:
+                lines.append(txt)
+                lines.append("")
+
+    for n in nodes:
+        if isinstance(n, Tag):
+            handle_node(n)
+
+    # cleanup extra blank lines
+    out = "\n".join(lines).strip()
+    out = "\n\n".join([blk.strip() for blk in out.split("\n\n") if blk.strip()])
+    return out
+
+
+def parse_help_center_article(html_path: Path, url: str) -> ParsedArticle:
+    html = html_path.read_text(encoding="utf-8")
+    soup = BeautifulSoup(html, "html.parser")
+
+    title = _extract_title(soup)
+    main = _get_main_content_node(soup)
+
+    # We build sections based on headings.
+    # The Typeform article uses H2 and H3 for structure. :contentReference[oaicite:2]{index=2}
+    headings = main.find_all(["h2", "h3"])
+
+    sections: List[Section] = []
+    if not headings:
+        # Fallback: whole article as one section
+        text = main.get_text("\n", strip=True)
+        sections.append(Section(heading="Content", level=2, text=text))
+        return ParsedArticle(url=url, title=title, sections=sections)
+
+    # Collect content between headings
+    for i, h in enumerate(headings):
+        heading_txt = h.get_text(" ", strip=True)
+        level = 2 if h.name.lower() == "h2" else 3
+
+        # everything until the next heading
+        content_nodes: List[Tag] = []
+        for sib in h.next_siblings:
+            if isinstance(sib, NavigableString):
+                continue
+            if isinstance(sib, Tag) and sib.name and sib.name.lower() in {"h2", "h3"}:
+                break
+            if isinstance(sib, Tag):
+                # skip noisy elements
+                if sib.name.lower() in {"script", "style", "nav"}:
+                    continue
+                content_nodes.append(sib)
+
+        text = _as_markdownish_text(content_nodes)
+        if text:
+            sections.append(Section(heading=heading_txt, level=level, text=text))
+
+    # Add intro (content before first heading) as a section
+    first_h = headings[0]
+    intro_nodes: List[Tag] = []
+    for child in list(first_h.previous_siblings):
+        if isinstance(child, Tag) and child.name and child.name.lower() not in {"script", "style", "nav"}:
+            intro_nodes.append(child)
+    intro_nodes = list(reversed(intro_nodes))
+    intro_text = _as_markdownish_text(intro_nodes)
+    if intro_text:
+        sections.insert(0, Section(heading="Overview", level=2, text=intro_text))
+
+    return ParsedArticle(url=url, title=title, sections=sections)
+
+
+def article_to_json(article: ParsedArticle) -> Dict[str, Any]:
+    return {
+        "url": article.url,
+        "title": article.title,
+        "sections": [asdict(s) for s in article.sections],
+    }
