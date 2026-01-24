@@ -12,3 +12,5 @@ tenacity
 pytest
 pytest-cov
 pytest-mock
+streamlit>=1.30
+requests>=2.31
