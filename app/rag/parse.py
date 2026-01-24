@@ -1,8 +1,11 @@
+import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List
 
 from bs4 import BeautifulSoup, NavigableString, Tag
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -118,10 +121,17 @@ def parse_help_center_article(html_path: Path, url: str) -> ParsedArticle:
         # Fallback: whole article as one section
         text = main.get_text("\n", strip=True)
         sections.append(Section(heading="Content", level=2, text=text))
+
+        if len(sections) == 0:
+            logger.warning(f"No sections extracted from {url}")
+        total_text = sum(len(s.text) for s in sections)
+        if total_text < 100:
+            logger.warning(f"Suspiciously short content ({total_text} chars) from {url}")
+
         return ParsedArticle(url=url, title=title, sections=sections)
 
     # Collect content between headings
-    for i, h in enumerate(headings):
+    for _, h in enumerate(headings):
         heading_txt = h.get_text(" ", strip=True)
         level = 2 if h.name.lower() == "h2" else 3
 

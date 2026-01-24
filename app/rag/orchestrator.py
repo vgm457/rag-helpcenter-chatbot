@@ -117,9 +117,13 @@ def answer_question(question: str) -> Dict[str, Any]:
 
     sources = retrieve_sources(question)
     logger.info(
-        "retrieval_complete sources=%d top1_score=%.4f",
-        len(sources),
-        sources[0].score if sources else 0.0,
+        "retrieval_stats",
+        extra={
+            "question_length": len(question),
+            "sources_found": len(sources),
+            "top_scores": [s.score for s in sources[:3]],
+            "mean_score": sum(s.score for s in sources) / len(sources) if sources else 0
+        }
     )
 
     if not sources:
