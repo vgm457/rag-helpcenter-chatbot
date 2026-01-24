@@ -91,3 +91,4 @@ temp/
 # ============================================================================
 data/raw
 data/processed/*_embeddings.jsonl
+helm/doc.md

@@ -4,10 +4,17 @@ repos:
     hooks:
       - id: check-toml
       - id: check-yaml
+        exclude: ^helm/.*/templates/  # Exclude Helm templates
       - id: check-json
       - id: end-of-file-fixer
       - id: trailing-whitespace
       - id: check-added-large-files
+  # Helm-specific linting
+  - repo: https://github.com/gruntwork-io/pre-commit
+    rev: v0.1.23
+    hooks:
+      - id: helmlint
+        files: ^helm/
   - repo: https://github.com/pre-commit/mirrors-isort
     rev: v5.10.1
     hooks:
