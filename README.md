@@ -20,18 +20,46 @@ The objective of this project is to demonstrate how to:
 
 The emphasis is on architecture, correctness, and reasoning, not on UI complexity.
 
+## Quick Start ⚡
+
+```bash
+# 1. Install dependencies
+pip install -r requirements.txt
+
+# 2. Set up environment variables
+cp .env.example .env
+# Edit .env with your OPENAI_API_KEY and PINECONE_API_KEY
+
+# 3. Ingest help center articles
+python -m app.rag.ingest --urls \
+  "https://help.typeform.com/hc/en-us/articles/23541138531732-Create-multi-language-forms"
+
+# 4. Index to Pinecone
+python -m app.rag.index all \
+  --chunks data/processed/create_multi-language_forms_chunks.jsonl
+
+# 5. Run the API
+uvicorn app.api.main:app --reload
+
+# 6. Test it
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"question": "How do I force my form to open in Spanish?"}'
+```
+
+
 ## High-level Architecture
 
 ![alt text](asset/rag_system_design_overview.png)
 
-**Ingestion (offline)**
+**Ingestion (offline)**: HTML → parsed JSON → chunks → embeddings → Pinecone
 
 - Parse Help Center HTML content
 - Normalize and chunk content
 - Generate embeddings
 - Store vectors in a vector database (Pinecone)
 
-**Serving (online)**
+**Serving (online)**:  Question → embed → retrieve → prompt → LLM → answer + sources
 
 - User sends a question
 - Question is embedded
@@ -39,6 +67,8 @@ The emphasis is on architecture, correctness, and reasoning, not on UI complexit
 - Context is injected into a prompt
 - LLM generates a grounded answer
 - API returns answer + sources
+
+> Key Decision: Offline indexing enables fast query responses without re-embedding on every request.
 
 **Repository Structure**
 
@@ -103,20 +133,29 @@ Help Center articles are parsed directly from HTML and converted into structured
 
 It was decided to extract structured content because help center articles are naturally structured. Preserving structure improves chunk quality and retrieval precision. Using a headless browser would add unnecessary complexity for little benefit.
 
-Videos are present in web pages. A known limitation is that embedded videos cannot be reliably converted to text without transcripts. To handle this, video URLs are stored as metadata and can be referenced in Vanswers. In a production system, available video transcripts would be extracted and indexed alongside the article text.
+Videos are present in web pages. A known limitation is that embedded videos cannot be reliably converted to text without transcripts. To handle this, video URLs are stored as metadata and can be referenced in answers. In a production system, available video transcripts would be extracted and indexed alongside the article text.
 
 ### Chunking strategy
 
-- Primarly done by **section heading**. Sections are the primary semantic unit
-- Long sections are split on sentence boundaries, never mid-sentence
+Choice: **Section-aware chunking with character-based size limits**
 
-This is done because naive fixed windows can split in the middle of a sentence (bad retrieval + confusing context).
+Why:
 
-**Specific improvements implemented**:
+- Help center articles are naturally structured (headings = semantic boundaries)
+- Preserving sections improves retrieval precision
+- Character-based is simpler and sufficient for content that doesn't approach token limits
 
-- Chunk boundaries respect paragraphs/lists
-- Small overlap to avoid boundary losses (10/20%)
-- Stable chunk IDs to make re-indexing deterministic
+Alternative considered: **Token-based chunking** with `tiktoken`. It's more precise for LLM context limits but adds dependency.
+
+**Implementation details**:
+
+- Target size: ~1200 characters (~250-400 tokens)
+- Overlap: 1 block (~10-20%) to preserve context across boundaries
+- Edge case handling:
+  - Merge tail chunks <300 chars to avoid low-value fragments
+  - Hard-split oversized blocks as fallback
+  - Stable chunk IDs for consistent re-indexing (`_stable_id()`)
+
 
 **FAQ handling choice**:
 FAQ entries are treated as natural retrieval units (“one question = one chunk”) because each FAQ question maps to a precise answer
@@ -130,7 +169,7 @@ This aim at balancing:
 
 **Embedding model**
 
-`text-embedding-3-small` OpenAI text embeddings.  Link to [OpenAI](https://platform.openai.com/docs/guides/embeddings). It was decided to use a small model since help center content is clean and factual, retrieval does not require extremely high-dimensional expensive embeddings. If retrieval quality falls short, upgrade to a larger embedding model or add reranking (cross-encoder) and measure improvements.
+`text-embedding-3-small` OpenAI text embeddings.   It was decided to use a small model since help center content is clean and factual, retrieval does not require extremely high-dimensional expensive embeddings. If retrieval quality falls short, upgrade to a larger embedding model or add reranking (cross-encoder) and measure improvements.
 
 **Vector store: Pinecone**
 
@@ -143,9 +182,19 @@ Metadata stored per vector:
 - `chunk_id`
 - `text`
 
-**Cosine similarity** was chosen as similarity metric for retrieval as it's suggested to be the appropriate one with the embedding model.
 
-### Retrieval improvements
+### Retrieval
+
+Done with pure vector similarity (**cosine**).
+
+It's considered sufficient because:
+- Semantic search works well for "How to..." questions
+- Small knowledge base (2 articles) doesn't need complex retrieval
+- Recommended by OpenAI for their embeddings
+
+Future improvements can be using **hybrid search**: vector + BM25 keyword search for exact matches (product names, parameter values).
+
+**Improvements**
 
 A common failure mode in RAG systems is the model answering confidently even when the knowledge base doesn’t contain the answer.
 
@@ -180,6 +229,8 @@ The prompt includes, for each chunk:
 - section heading
 - URL
 - content
+
+Prompt template can be found at `app/rag/prompts/answer.md`.
 
 ## API Design
 
@@ -235,9 +286,9 @@ Pydantic models validate request schema (question) and enforce constraints (min 
 `AppError` raise domain exceptions with clear codes and correct HTTP status codes
 - 404 `not_found` (no matches / low confidence)
 - 503 `vector_store_unavailable`
-- 502 `llm_upstream_error`
+- 502 `llm_upstream_error` (upstream failures of OpenAI, Pinecone)
 
-This is intentionally better than returning "reason": "low_confidence" in a 200 OK response: clients can handle errors correctly via status codes
+This is intentionally better than returning `"reason": "low_confidence"` in a 200 OK response. Clients can use status codes for retry logic.
 
 ## Error Handling and Logging
 
@@ -253,7 +304,7 @@ Logging is focused on:
 - LLM failures
 - vector store errors
 
-A lightweight request logging middleware was added. It;
+A lightweight request logging middleware was added. It:
 - generates/propagates` X-Request-ID`
 - logs method/path/status/latency
 - logs stack traces server-side only
@@ -264,8 +315,15 @@ This makes API enpoints easier to debug, traceable and it avoids duplicating log
 
 ### Local
 
-- run API directly with Uvicorn
-- run optional Streamlit UI
+```bash
+# Install dependencies
+pip install -r requirements.txt
+
+# Run API
+uvicorn app.api.main:app --reload --port 8000
+```
+
+Interactive docs: http://localhost:8000/docs.
 
 ### Docker
 
@@ -302,6 +360,36 @@ helm lint ./helm/rag-helpcenter-chatbot
 helm template rag ./helm/rag-helpcenter-chatbot > /tmp/rag-rendered.yaml
 ```
 
+**Example deployment to minikube**
+
+```bash
+# Create namespace
+kubectl create namespace rag-chatbot
+
+# Create secrets (do not commit real keys)
+kubectl create secret generic rag-secrets \
+  --from-literal=OPENAI_API_KEY='sk-...' \
+  --from-literal=PINECONE_API_KEY='...' \
+  -n rag-chatbot
+
+# Deploy
+helm install rag-chatbot ./helm/rag-helpcenter-chatbot \
+  -f helm/rag-helpcenter-chatbot/values-dev.yaml \
+  -n rag-chatbot
+
+# Verify
+kubectl get pods -n rag-chatbot
+kubectl port-forward svc/rag-helpcenter-chatbot 8000:80 -n rag-chatbot
+```
+
+**Production considerations**:
+- Secrets: Use external secret managers
+- Image registry: Push to private registry (ECR, GCR, ACR)
+- TLS/HTTPS: Configure Ingress with cert-manager
+- Autoscaling: Enable HPA for traffic spikes
+- Monitoring: Prometheus metrics + Grafana dashboards
+
+
 **Values files**
 
 - `values-dev.yaml`: single replica, reduced resources
@@ -319,10 +407,8 @@ Secrets are intentionally empty by default. In production they would be injected
 **Ingress (Optional)**
 
 An Ingress template is provided but disabled by default.
-It demonstrates how external traffic would be routed:
-```code
-Internet → Ingress → Service → Pods
-```
+It demonstrates how external traffic would be routed: `Internet → Ingress → Service → Pods`
+
 
 ## Optional Streamlit UI
 
@@ -344,10 +430,20 @@ The UI:
 
 ## Future Improvements
 
-- Multi-turn Q&A conversational history for follow-ups
+- Multi-turn Q&A conversational history for follow-up.
+  - Extend `/chat` to accept `history: List[Message]`
+  - Enable follow-up questions ("What about French?")
 - Evaluation set for answer quality and retrieval
 - Improving retrieval: upgrade to a larger embedding model or add reranking (cross-encoder) and measure improvements
-- Streaming responses
+- Video transcript extraction
+
+  - Extract transcripts from embedded videos
+  - Index alongside article text
+
 - Authentication / rate limiting
-- Observability (Prometheus, OpenTelemetry)
+- Monitoring & observability implementation
+  - Prometheus metrics (latency, error rates, retrieval scores)
+  - Distributed tracing (OpenTelemetry)
+  - Alerting on failures
+- Improve testing (full coverage unit tests, integration tests)
 - CI/CD automation, for example via GitHub Actions + ArgoCD
