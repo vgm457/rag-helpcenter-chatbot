@@ -58,6 +58,8 @@ curl -X POST http://127.0.0.1:8000/chat \
 
 ## Test with Streamlit UI (Serving)
 
+[▶️ Watch demo video](asset/streamlit.mp4)
+
 ```bash
 # 1. Create and activate a virtual environment (Python 3.10+)
 python3.10 -m venv .venv
@@ -79,8 +81,6 @@ streamlit run ui/streamlit_app.py
 
 # 6. Test it
 ```
-
-<video src="asset/streamlit.mp4" width="320" height="240" controls></video>
 
 
 ### Run Ingestion (offline) and Serving (online)
