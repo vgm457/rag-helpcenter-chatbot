@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -18,11 +19,11 @@ class Settings(BaseModel):
 
     # Pinecone
     pinecone_api_key: str | None = None
-    pinecone_index_name: str = "rag-helpcenter"
-    pinecone_cloud: str = "aws"
-    pinecone_region: str = "us-east-1"   # free tier often limited
-    pinecone_metric: str = "cosine"      # recommended for OpenAI embeddings
-    pinecone_namespace: str = "dev"
+    pinecone_index_name: str = os.getenv("PINECONE_INDEX_NAME", "rag-helpcenter")
+    pinecone_cloud: str = os.getenv("PINECONE_CLOUD", "aws")
+    pinecone_region: str = os.getenv("PINECONE_REGION", "us-east-1")       # free tier often limited
+    pinecone_metric: str = "cosine"                                        # recommended for OpenAI embeddings
+    pinecone_namespace: str = os.getenv("PINECONE_NAMESPACE", "dev")
 
     # Rag
     rag_top_k_retrieve: int = 8

@@ -1,10 +1,9 @@
 # RAG Help Center Chatbot 🤖💬
 
 A single-turn Q&A Retrieval-Augmented Generation (RAG) chatbot built on top of Typeform Help Center documentation.
-The system retrieves relevant documentation snippets, grounds responses in source content, and exposes a clean API for conversational querying.
+The system retrieves relevant documentation snippets, grounds responses in source content, and exposes an API for conversational querying.
 
 This project was designed to be:
-- production-aware
 - explainable
 - deployable locally and on Kubernetes
 - easy to extend
@@ -14,7 +13,7 @@ This project was designed to be:
 The objective of this project is to demonstrate how to:
 - ingest and structure unstructured documentation
 - build a RAG pipeline from scratch (without heavy abstractions)
-- expose a clean API for question answering
+- expose an API for question answering
 - ensure deployability locally and on Kubernetes
 - document production trade-offs clearly
 
@@ -23,7 +22,7 @@ The emphasis is on architecture, correctness, and reasoning, not on UI complexit
 ## Quick Start ⚡
 
 ```bash
-1. # Clone the repository
+# 1. Clone the repository
 git clone <REPO_URL>
 cd rag-helpcenter-chatbot
 
@@ -471,6 +470,6 @@ The UI:
 - Monitoring & observability implementation
   - Prometheus metrics (latency, error rates, retrieval scores)
   - Distributed tracing (OpenTelemetry)
-  - Alerting on failures
+  - Alerting on failures (Sentry)
 - Improve testing (full coverage unit tests, integration tests)
 - CI/CD automation, for example via GitHub Actions + ArgoCD

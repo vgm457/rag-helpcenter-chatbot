@@ -10,3 +10,4 @@ resources:
     memory: 512Mi
 ingress:
   enabled: false
+  host: chat.yourcompany.com
