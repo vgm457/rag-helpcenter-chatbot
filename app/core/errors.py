@@ -11,8 +11,7 @@ logger = logging.getLogger("api")
 @dataclass
 class AppError(Exception):
     """
-    A controlled error you raise from your code when you want to return
-    a known HTTP status + error payload.
+    A controlled error to raise a known HTTP status + error payload.
     """
     code: str
     message: str
