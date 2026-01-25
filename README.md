@@ -21,7 +21,7 @@ The emphasis is on architecture, correctness, and reasoning, not on UI complexit
 
 ## Quick Start ⚡
 
-### Docker
+### Test with Docker (Serving)
 
 ```bash
 # 1. Clone the repository
@@ -34,6 +34,9 @@ cp .env.example .env
 
 # 3. Build the image
 docker build -t rag-helpcenter-chatbot:latest .
+
+# 4. Run
+docker run -p 8000:8000 --env-file .env rag-helpcenter-chatbot
 
 # 4. Test it
 curl -X POST http://127.0.0.1:8000/chat \
@@ -53,7 +56,51 @@ curl -X POST http://127.0.0.1:8000/chat \
 # }
 ```
 
-### Kubernetes
+## Test with Streamlit UI (Serving)
+
+```bash
+# 1. Create and activate a virtual environment (Python 3.10+)
+python3.10 -m venv .venv
+source .venv/bin/activate
+
+# 2. Create and activate a virtual environment
+python -m venv .venv
+source .venv/bin/activate
+
+# 3. Install dependencies and setup env variables
+pip install -r requirements.txt
+cp .env.example .env
+
+# 4. Run the API
+uvicorn app.main:app --reload
+
+# 5. Run streamlit
+streamlit run ui/streamlit_app.py
+
+# 6. Test it
+```
+
+<video src="asset/streamlit.mp4" width="320" height="240" controls></video>
+
+
+### Run Ingestion (offline) and Serving (online)
+
+```bash
+# 1. Ingest and index Help Center articles
+python -m app.rag.ingest --urls \
+"https://help.typeform.com/hc/en-us/articles/23541138531732-Create-multi-language-forms"
+
+# 2. Index to Pinecone
+python -m app.rag.index all \
+  --chunks data/processed/create_multi-language_forms_chunks.jsonl
+
+# 3. Run the API
+uvicorn app.main:app --reload
+
+# 4. Test it
+```
+
+### Run with Kubernetes (Serving)
 
 ```bash
 # 1. Install and load docker image in kind
@@ -85,8 +132,7 @@ kubectl get pods -n rag-chatbot
 kubectl port-forward svc/rag-helpcenter-chatbot 8000:80 -n rag-chatbot
 
 # 6. Test it
-
-## UI Streamlit
+```
 
 ## High-level Architecture
 
@@ -109,55 +155,6 @@ kubectl port-forward svc/rag-helpcenter-chatbot 8000:80 -n rag-chatbot
 - API returns answer + sources
 
 > Key Decision: Offline indexing enables fast query responses without re-embedding on every request.
-
-**Repository Structure**
-
-```text
-rag-helpcenter-chatbot/
-├── app/
-│   ├── main.py                     # FastAPI app + endpoints
-│   ├── core/
-│   │   ├── config.py               # App configuration
-│   │   ├── errors.py               # Centralized AppError
-│   │   ├── logging.py              # Request logging middleware
-│   │   └── utils.py                # URL normalization, slugify
-│   └── rag/
-│       ├── orchestrator.py         # RAG orchestration logic
-│       ├── adapters/
-│       │   ├── embeddings.py       # OpenAI embedding wrapper
-│       │   └── pinecone_store.py
-│       ├── chunking.py             # Boundary-aware chunking logic
-│       ├── fetch.py                # HTML fetching + caching
-│       ├── ingest.py               # End-to-end ingestion CLI
-│       ├── index.py                # Embedding + Pinecone indexing
-│       ├── orchestrator.py         # RAG orchestration (retrieve → generate)
-│       ├── parse.py                # HTML → structured article parser
-│       ├── query.py                # CLI for testing retrieval
-│       ├── utils.py                # JSON helpers, citation
-│       ├── prompts/
-│       │   └── answer.md           # System prompt template
-│       └── utils.py
-├── asset/                          # Images for REAME.md
-├── data/
-│   ├── raw/                        # Raw scraped content (not committed)
-│   └── processed/                  # Chunked JSONL files
-├── ui/
-│   └── streamlit_app.py            # Optional web UI
-├── helm/                           # Kubernetes Helm chart
-│   └── rag-helpcenter-chatbot/
-│       ├── Chart.yaml
-│       ├── values.yaml             # Base config
-│       ├── values-dev.yaml         # Dev overrides
-│       ├── values-prod.yaml        # Prod overrides
-│       └── templates/
-│           ├── deployment.yaml
-│           ├── service.yaml
-│           ├── ingress.yaml
-│           └── secret.yaml
-├── Dockerfile
-├── requirements.txt
-└── README.md
-```
 
 ## Data Ingestion and Chunking
 
