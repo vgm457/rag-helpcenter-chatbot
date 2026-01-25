@@ -21,41 +21,22 @@ The emphasis is on architecture, correctness, and reasoning, not on UI complexit
 
 ## Quick Start ⚡
 
+### Docker
+
 ```bash
 # 1. Clone the repository
 git clone <REPO_URL>
 cd rag-helpcenter-chatbot
 
-# 2. Create and activate a virtual environment
-python -m venv .venv
-source .venv/bin/activate   # macOS / Linux
-# .venv\Scripts\activate    # Windows
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Set up environment variables
+# 2. Set up environment variables
 cp .env.example .env
 # Edit .env with your OPENAI_API_KEY and PINECONE_API_KEY
 
-# 5. Ingest and index Help Center articles
-python -m app.rag.ingest --urls \
-  "https://help.typeform.com/hc/en-us/articles/23541138531732-Create-multi-language-forms"
+# 3. Build the image
+docker build -t rag-helpcenter-chatbot:latest .
 
-# 6. Index to Pinecone
-python -m app.rag.index all \
-  --chunks data/processed/create_multi-language_forms_chunks.jsonl
-
-# 7. Run the API
-uvicorn app.main:app --reload
-# The API will be available at: http://127.0.0.1:8000
-
-# 8. Verify the service is running
-curl http://127.0.0.1:8000/health
-# Expected response: { "status": "ok" }
-
-# 6. Test it
-curl -X POST http://127.0.0.1:8000/cha \
+# 4. Test it
+curl -X POST http://127.0.0.1:8000/chat \
   -H "Content-Type: application/json" \
   -d '{"question": "How do I force my form to open in Spanish?"}'
 # Expected response
@@ -72,7 +53,40 @@ curl -X POST http://127.0.0.1:8000/cha \
 # }
 ```
 
+### Kubernetes
 
+```bash
+# 1. Install and load docker image in kind
+docker build -t rag-helpcenter-chatbot:latest .
+kind load docker-image rag-helpcenter-chatbot:latest --name rag
+
+# 2. Validate helm chart
+helm lint ./helm/rag-helpcenter-chatbot
+helm template rag ./helm/rag-helpcenter-chatbot -f ./helm/rag-helpcenter-chatbot/values-dev.yaml > /tmp/rag-rendered.yaml
+
+# 3. Create a cluster
+kind create cluster --name rag
+kubectl cluster-info
+
+# 4. Create namespace and store secrets
+kubectl create namespace rag-chatbot
+
+kubectl create secret generic rag-secrets \
+  --from-literal=OPENAI_API_KEY='sk-...' \
+  --from-literal=PINECONE_API_KEY='...' \
+  -n rag-chatbot
+
+# 5. Install
+helm install rag-chatbot ./helm/rag-helpcenter-chatbot \
+  -f helm/rag-helpcenter-chatbot/values-dev.yaml \
+  -n rag-chatbot
+
+kubectl get pods -n rag-chatbot
+kubectl port-forward svc/rag-helpcenter-chatbot 8000:80 -n rag-chatbot
+
+# 6. Test it
+
+## UI Streamlit
 
 ## High-level Architecture
 
@@ -353,18 +367,7 @@ Interactive docs: http://localhost:8000/docs.
 
 ### Docker
 
-**Build**
-
-```bash
-docker build -t rag-helpcenter-chatbot .
-```
-
-**Run**
-
-```bash
-docker run -p 8000:8000 --env-file .env rag-helpcenter-chatbot
-```
-
+Docker deployment is defined by Dockerfile. To run, please check Quick Start section.
 When running via Docker, Uvicorn is started automatically.
 There is no need to run `uvicorn` manually.
 
@@ -386,35 +389,12 @@ helm lint ./helm/rag-helpcenter-chatbot
 helm template rag ./helm/rag-helpcenter-chatbot > /tmp/rag-rendered.yaml
 ```
 
-**Example deployment to minikube**
-
-```bash
-# Create namespace
-kubectl create namespace rag-chatbot
-
-# Create secrets (do not commit real keys)
-kubectl create secret generic rag-secrets \
-  --from-literal=OPENAI_API_KEY='sk-...' \
-  --from-literal=PINECONE_API_KEY='...' \
-  -n rag-chatbot
-
-# Deploy
-helm install rag-chatbot ./helm/rag-helpcenter-chatbot \
-  -f helm/rag-helpcenter-chatbot/values-dev.yaml \
-  -n rag-chatbot
-
-# Verify
-kubectl get pods -n rag-chatbot
-kubectl port-forward svc/rag-helpcenter-chatbot 8000:80 -n rag-chatbot
-```
-
 **Production considerations**:
 - Secrets: Use external secret managers
 - Image registry: Push to private registry (ECR, GCR, ACR)
 - TLS/HTTPS: Configure Ingress with cert-manager
 - Autoscaling: Enable HPA for traffic spikes
 - Monitoring: Prometheus metrics + Grafana dashboards
-
 
 **Values files**
 

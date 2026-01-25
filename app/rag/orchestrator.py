@@ -135,13 +135,13 @@ def answer_question(question: str) -> Dict[str, Any]:
 
     top1 = sources[0].score
     if top1 < settings.rag_score_threshold:
+        logger.info("low_confidence top1_score=%.4f threshold=%.4f", top1, settings.rag_score_threshold)
         raise AppError(
             code="low_confidence",
             message="I couldn't find this in the provided help center content.",
             status_code=404,
             details={"top_score": top1},
         )
-    logger.info("low_confidence top1_score=%.4f threshold=%.4f", top1, settings.rag_score_threshold)
 
     context = _build_context(sources)
 
