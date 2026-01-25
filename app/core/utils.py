@@ -10,7 +10,14 @@ _TRACKING_KEYS = {
 
 def normalize_url(url: str) -> str:
     """
-    Remove tracking query params while keeping essential ones.
+    Normalize a URL by removing common tracking query parameters.
+    Preserves essential query parameters and drops URL fragments.
+
+    Args:
+        url: Input URL to normalize.
+
+    Returns:
+        The normalized URL string.
     """
     p = urlparse(url)
     q = [(k, v) for (k, v) in parse_qsl(p.query, keep_blank_values=True) if k not in _TRACKING_KEYS]
@@ -20,6 +27,19 @@ def normalize_url(url: str) -> str:
 
 
 def slugify(text: str, max_len: int = 80) -> str:
+    """
+    Convert text into a URL-safe slug.
+
+    Lowercases input, replaces non-alphanumeric characters with hyphens,
+    and truncates the result to a maximum length.
+
+    Args:
+        text: Input text to convert.
+        max_len: Maximum length of the generated slug.
+
+    Returns:
+        URL-safe slug string.
+    """
     text = text.strip().lower()
     text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
     return text[:max_len] if len(text) > max_len else text

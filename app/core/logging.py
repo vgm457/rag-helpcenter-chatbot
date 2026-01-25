@@ -11,16 +11,22 @@ logger = logging.getLogger("api")
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
     """
-    Logs one line per request with:
-    - request_id (for tracing)
-    - method, path
-    - status code
-    - latency (ms)
+    Log one line per HTTP request for tracing and performance monitoring.
 
-    Adds `X-Request-ID` to the response.
+
+    Captures a request ID, method, path, response status, and latency.
+    Adds the request ID to the response headers as `X-Request-ID`.
     """
 
     async def dispatch(self, request: Request, call_next: Callable):
+        """
+        Process an incoming request and log its lifecycle.
+
+
+        Generates or propagates a request ID, measures request latency,
+        logs failures and successful responses, and injects the request ID
+        into the response headers.
+        """
         request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
         request.state.request_id = request_id
 

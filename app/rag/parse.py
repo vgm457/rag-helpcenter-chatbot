@@ -10,6 +10,15 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Section:
+    """
+    A section extracted from a help center article.
+
+    Attributes:
+        heading: Section heading text (e.g., H2/H3 content).
+        level: Heading level (2 for H2, 3 for H3).
+        text: Section content as markdown-ish plain text.
+    """
+
     heading: str
     level: int
     text: str
@@ -17,6 +26,15 @@ class Section:
 
 @dataclass
 class ParsedArticle:
+    """
+    Structured representation of a parsed help center article.
+
+    Attributes:
+        url: Canonical article URL.
+        title: Article title (from H1 or <title> tag).
+        sections: List of sections with headings and content.
+    """
+
     url: str
     title: str
     sections: List[Section]
@@ -24,8 +42,9 @@ class ParsedArticle:
 
 def _get_main_content_node(soup: BeautifulSoup) -> Tag:
     """
-    Heuristic: Zendesk/Help Center pages usually have an <article> or a main content container.
-    Try a few common patterns; fallback to <body>.
+    Extract the main content container from help center HTML.
+
+    Tries common selectors for Zendesk/Help Center pages, falls back to <body>.
     """
     # Most robust first
     for selector in [
@@ -42,6 +61,7 @@ def _get_main_content_node(soup: BeautifulSoup) -> Tag:
 
 
 def _extract_title(soup: BeautifulSoup) -> str:
+    """Extract article title from H1 tag, falling back to <title> tag."""
     h1 = soup.find(["h1"])
     if h1 and h1.get_text(strip=True):
         return h1.get_text(" ", strip=True)
@@ -52,10 +72,19 @@ def _extract_title(soup: BeautifulSoup) -> str:
 
 def _as_markdownish_text(nodes: List[Tag]) -> str:
     """
-    Convert a list of tags into readable plain text while preserving:
-    - paragraphs
-    - lists
-    - inline code blocks (via backticks)
+    Convert HTML nodes to readable plain text with structure preservation.
+
+    Preserves:
+      - Paragraphs (separated by blank lines)
+      - Lists (bullet format)
+      - Code blocks (wrapped in backticks)
+      - Blockquotes (prefixed with >)
+
+    Args:
+        nodes: List of BeautifulSoup Tag elements.
+
+    Returns:
+        Formatted plain text with markdown-like structure.
     """
     lines: List[str] = []
 
@@ -99,21 +128,38 @@ def _as_markdownish_text(nodes: List[Tag]) -> str:
         if isinstance(n, Tag):
             handle_node(n)
 
-    # cleanup extra blank lines
+    # Cleanup extra blank lines
     out = "\n".join(lines).strip()
     out = "\n\n".join([blk.strip() for blk in out.split("\n\n") if blk.strip()])
     return out
 
 
 def parse_help_center_article(html_path: Path, url: str) -> ParsedArticle:
+    """
+    Parse a help center HTML file into structured sections.
+
+    Extracts title, sections (based on H2/H3 headings), and content while
+    preserving formatting like lists, code blocks, and paragraphs.
+
+    Args:
+        html_path: Path to cached HTML file.
+        url: Canonical article URL (for metadata).
+
+    Returns:
+        ParsedArticle with title and structured sections.
+
+    Notes:
+        - Logs warnings if no sections found or content is suspiciously short
+        - Adds "Overview" section for content before first heading
+        - Skips navigation elements (script, style, nav tags)
+    """
     html = html_path.read_text(encoding="utf-8")
     soup = BeautifulSoup(html, "html.parser")
 
     title = _extract_title(soup)
     main = _get_main_content_node(soup)
 
-    # We build sections based on headings.
-    # The Typeform article uses H2 and H3 for structure. :contentReference[oaicite:2]{index=2}
+    # Build sections based on headings (H2 and H3)
     headings = main.find_all(["h2", "h3"])
 
     sections: List[Section] = []
@@ -135,7 +181,7 @@ def parse_help_center_article(html_path: Path, url: str) -> ParsedArticle:
         heading_txt = h.get_text(" ", strip=True)
         level = 2 if h.name.lower() == "h2" else 3
 
-        # everything until the next heading
+        # Everything until the next heading
         content_nodes: List[Tag] = []
         for sib in h.next_siblings:
             if isinstance(sib, NavigableString):
@@ -143,7 +189,7 @@ def parse_help_center_article(html_path: Path, url: str) -> ParsedArticle:
             if isinstance(sib, Tag) and sib.name and sib.name.lower() in {"h2", "h3"}:
                 break
             if isinstance(sib, Tag):
-                # skip noisy elements
+                # Skip noisy elements
                 if sib.name.lower() in {"script", "style", "nav"}:
                     continue
                 content_nodes.append(sib)
@@ -167,6 +213,15 @@ def parse_help_center_article(html_path: Path, url: str) -> ParsedArticle:
 
 
 def article_to_json(article: ParsedArticle) -> Dict[str, Any]:
+    """
+    Convert ParsedArticle to JSON-serializable dictionary.
+
+    Args:
+        article: Parsed article object.
+
+    Returns:
+        Dictionary with url, title, and sections (as list of dicts).
+    """
     return {
         "url": article.url,
         "title": article.title,

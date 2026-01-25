@@ -8,13 +8,12 @@ from app.rag.utils import read_jsonl, write_jsonl
 
 
 def default_embeddings_path(chunks_path: Path) -> Path:
+    """Return the default embeddings JSONL path for a given chunks JSONL file."""
     return chunks_path.with_name(chunks_path.stem + "_embeddings.jsonl")
 
 
 def cmd_embed(args: argparse.Namespace) -> None:
-    """
-    chunks.jsonl -> embeddings.jsonl (local cache)
-    """
+    """Generate embeddings from chunks JSONL and write an embeddings JSONL cache."""
     chunks_path = Path(args.chunks)
     out_path = Path(args.out) if args.out else default_embeddings_path(chunks_path)
 
@@ -43,9 +42,7 @@ def cmd_embed(args: argparse.Namespace) -> None:
 
 
 def cmd_upsert(args: argparse.Namespace) -> None:
-    """
-    embeddings.jsonl -> Pinecone upsert
-    """
+    """Read embeddings JSONL and upsert vectors into Pinecone."""
     embeddings_path = Path(args.embeddings)
     rows = read_jsonl(embeddings_path)
     if not rows:
@@ -63,10 +60,7 @@ def cmd_upsert(args: argparse.Namespace) -> None:
 
 
 def cmd_all(args: argparse.Namespace) -> None:
-    """
-    chunks.jsonl -> embeddings -> Pinecone (one-shot)
-    Still writes embeddings cache so you can reuse it.
-    """
+    """Embed chunks (cache embeddings) and then upsert to Pinecone."""
     chunks_path = Path(args.chunks)
     out_path = Path(args.out) if args.out else default_embeddings_path(chunks_path)
 
@@ -81,9 +75,8 @@ def cmd_all(args: argparse.Namespace) -> None:
     cmd_upsert(upsert_ns)
 
 
-# ---------- CLI wiring ----------
-
 def main() -> None:
+    """CLI entrypoint for embedding/upsert utilities (embed, upsert, all)."""
     parser = argparse.ArgumentParser(description="Indexing utilities (embed / upsert / all).")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

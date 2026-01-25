@@ -11,7 +11,9 @@ logger = logging.getLogger("api")
 @dataclass
 class AppError(Exception):
     """
-    A controlled error to raise a known HTTP status + error payload.
+    Controlled application error with HTTP status and structured payload.
+
+    Used to surface known failure cases to the client in a consistent format.
     """
     code: str
     message: str
@@ -20,6 +22,11 @@ class AppError(Exception):
 
 
 async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
+    """
+    Convert an AppError into a JSON HTTP response.
+
+    Preserves the error code, message, status code, and optional details.
+    """
     payload: Dict[str, Any] = {"error": {"code": exc.code, "message": exc.message}}
     if exc.details:
         payload["error"]["details"] = exc.details
@@ -27,7 +34,12 @@ async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    # Log full stack trace, but don't expose it to the client.
+    """
+    Handle unexpected exceptions in a safe and consistent way.
+
+    Logs the full stack trace server-side and returns a generic 500 error
+    without exposing internal details to the client.
+    """
     logger.exception(
         "unhandled_exception path=%s request_id=%s",
         request.url.path,

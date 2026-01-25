@@ -17,11 +17,23 @@ PROMPT_PATH = Path(__file__).parent / "prompts" / "answer.md"
 
 
 def load_prompt_template() -> str:
+    """Load the system prompt template from disk."""
     return PROMPT_PATH.read_text(encoding="utf-8")
 
 
 @dataclass
 class Source:
+    """
+    A retrieved source document with metadata and relevance score.
+
+    Attributes:
+        url: Source article URL.
+        title: Article title.
+        section_heading: Section heading where the content was found.
+        score: Similarity score from vector search (0.0-1.0).
+        text: Retrieved text content.
+    """
+
     url: str
     title: str
     section_heading: str
@@ -32,6 +44,9 @@ class Source:
 def _filter_matches(matches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     Remove low-value sections from retrieval results.
+
+    Filters out navigation sections like "Related articles" that add noise
+    without helping answer the question.
     """
     out = []
     for m in matches:
@@ -45,7 +60,16 @@ def _filter_matches(matches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def retrieve_sources(question: str) -> List[Source]:
     """
     Retrieve relevant chunks from Pinecone for a user question.
-    Applies filtering + top-k trimming.
+    Applies filtering and top-k trimming to return the most relevant sources.
+
+    Args:
+        question: User's question text.
+
+    Returns:
+        List of Source objects, sorted by relevance (highest score first).
+
+    Raises:
+        AppError: If embedding or vector store query fails.
     """
     try:
         q_vec = embed_texts([question])[0]
@@ -86,7 +110,10 @@ def retrieve_sources(question: str) -> List[Source]:
 
 def _build_context(sources: List[Source]) -> str:
     """
-    Build a compact context string to inject into the prompt.
+    Build formatted context string from retrieved sources.
+
+    Formats each source with title, section, URL, and content for injection
+    into the LLM prompt.
     """
     blocks = []
     for i, s in enumerate(sources, 1):
@@ -105,11 +132,30 @@ def _build_context(sources: List[Source]) -> str:
 
 def answer_question(question: str) -> Dict[str, Any]:
     """
-    Main RAG entrypoint:
-    - retrieve context
-    - apply threshold guard
-    - call LLM
-    - return answer + sources
+    Main RAG orchestration: retrieve relevant sources and generate grounded answer.
+
+    Workflow:
+      1. Retrieve relevant chunks from vector store
+      2. Apply relevance threshold guard (prevent hallucinations)
+      3. Build prompt with retrieved context
+      4. Generate answer via LLM
+      5. Return answer with source citations
+
+    Args:
+        question: User's question text.
+
+    Returns:
+        Dictionary with:
+          - answer (str): Generated response text with citations
+          - sources (List[Dict]): Retrieved sources with metadata and scores
+          - reason (str): Status indicator ("ok")
+
+    Raises:
+        AppError: For various failure modes:
+          - 400: Empty question
+          - 404: No relevant sources found / low confidence
+          - 502: Embedding or LLM upstream failure
+          - 503: Vector store unavailable
     """
     q = question.strip()
     if not q:

@@ -14,7 +14,13 @@ load_dotenv()
 
 def get_pinecone_client() -> Pinecone:
     """
-    Create a Pinecone client (reads PINECONE_API_KEY from env if not set in settings).
+    Create an Pinecone client with API key from settings or environment.
+
+    Returns:
+        Configured Pinecone client instance.
+
+    Raises:
+        RuntimeError: If PINECONE_API_KEY is not set in settings or environment.
     """
     api_key = settings.pinecone_api_key or os.getenv("PINECONE_API_KEY")
     if not api_key:
@@ -24,8 +30,10 @@ def get_pinecone_client() -> Pinecone:
 
 def ensure_index(dimension: int) -> None:
     """
-    Create the Pinecone index if it does not exist.
-    Compatible with Pinecone SDK v5.
+    Create the configured Pinecone index if it does not already exist.
+
+    Args:
+    dimension: Vector dimensionality for the index.
     """
     pc = get_pinecone_client()
     name = settings.pinecone_index_name
@@ -55,9 +63,9 @@ def upsert_vectors(
     Upsert (id, vector, metadata) records into Pinecone.
 
     Args:
-        items: List of tuples (id, vector, metadata)
-        namespace: Pinecone namespace (defaults to settings)
-        batch_size: Upsert batch size
+        items: List of (id, vector, metadata) tuples.
+        namespace: Pinecone namespace (defaults to settings).
+        batch_size: Number of vectors per batch.
     """
     logger.info("pinecone_upsert start items=%d namespace=%s batch_size=%d", len(items), namespace, batch_size)
     namespace = namespace or settings.pinecone_namespace
@@ -82,9 +90,19 @@ def query(
     namespace: str | None = None,
 ) -> List[Dict[str, Any]]:
     """
-    Query Pinecone for nearest neighbors and return matches.
+    Query the Pinecone index for nearest neighbors of a given vector.
 
-    Returns list of matches with 'score' and 'metadata'.
+    Args:
+        vector: Query embedding vector.
+        top_k: Number of nearest neighbors to retrieve.
+        namespace: Pinecone namespace to query.
+
+    Returns:
+        A list of match dictionaries containing: id (str), score (float), metadata (dict)
+
+    Raises:
+    Exception: Re-raises any exception encountered during querying,
+    after logging diagnostic information.
     """
     logger.debug("pinecone_query top_k=%d namespace=%s", top_k, namespace)
     namespace = namespace or settings.pinecone_namespace
@@ -112,12 +130,13 @@ def query_filtered(
 
     Args:
         vector: Query vector.
-        top_k: How many to fetch from Pinecone before filtering.
-        final_k: How many to return after filtering.
-        exclude_section_headings: Section headings to drop.
+        top_k: Number of results to retrieve before filtering.
+        final_k: Number of results to return after filtering.
+        namespace: Pinecone namespace to query.
+        exclude_section_headings: Set of section headings to exclude (e.g. {"Related articles"})
 
     Returns:
-        Filtered list of matches sorted by score (highest first).
+        A filtered list of match dictionaries sorted by relevance score (highest first).
     """
     exclude_section_headings = exclude_section_headings or set()
     matches = query(vector=vector, top_k=top_k, namespace=namespace)

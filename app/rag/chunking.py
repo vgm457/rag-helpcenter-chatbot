@@ -28,10 +28,9 @@ class Chunk:
 
 def _stable_id(url: str, section_heading: str, idx: int) -> str:
     """
-    Create a short stable chunk id based on (url, section heading, chunk index).
+    Generate deterministic chunk ID from url, section heading, and index.
 
-    This ensures that re-running chunking with the same inputs produces the same ids,
-    which is important for consistent upserts into a vector DB later.
+    Returns 16-char SHA-1 hash prefix for consistent re-indexing.
     """
     raw = f"{url}::{section_heading}::{idx}".encode("utf-8")
     return hashlib.sha1(raw).hexdigest()[:16]
@@ -39,14 +38,14 @@ def _stable_id(url: str, section_heading: str, idx: int) -> str:
 
 def _split_into_blocks(text: str) -> List[str]:
     """
-    Split a section into paragraph-like blocks.
+    Split text into paragraph-like blocks on blank lines.
+    Preserves paragraphs, lists, and numbered steps without mid-sentence splits.
 
-    We split by blank lines, which tends to preserve:
-    - paragraphs
-    - bullet lists (often separated by blank lines)
-    - numbered steps (also usually separated by blank lines)
+    Args:
+        text: Section text content to split.
 
-    This helps avoid splitting in the middle of sentences/words.
+    Returns:
+        List of text blocks (paragraphs), with whitespace stripped.
     """
     return [b.strip() for b in text.split("\n\n") if b.strip()]
 
@@ -196,14 +195,14 @@ def chunk_sections(
 
 def _read_parsed_article(path: Path) -> Dict[str, Any]:
     """
-    Read parsed article JSON produced by the parser step.
+    Load parsed article JSON with url, title, and sections.
+    Expected structure: {"url": ..., "title": ..., "sections": [...]}
 
-    Expected shape:
-      {
-        "url": "...",
-        "title": "...",
-        "sections": [{"heading": "...", "text": "...", ...}, ...]
-      }
+    Args:
+        path: Path to the parsed article JSON file.
+
+    Returns:
+        Dictionary containing article metadata and sections
     """
     return json.loads(path.read_text(encoding="utf-8"))
 

@@ -15,7 +15,13 @@ load_dotenv()
 
 def get_openai_client() -> OpenAI:
     """
-    Create an OpenAI client (reads OPENAI_API_KEY from env if not set in settings).
+    Create an OpenAI client with API key from settings or environment.
+
+    Returns:
+        Configured OpenAI client instance.
+
+    Raises:
+        RuntimeError: If OPENAI_API_KEY is not set in settings or environment.
     """
     api_key = settings.openai_api_key or os.getenv("OPENAI_API_KEY")
     if not api_key:
@@ -30,10 +36,23 @@ def get_openai_client() -> OpenAI:
 )
 def embed_texts(texts: List[str], model: str | None = None, batch_size: int = 64) -> List[List[float]]:
     """
-    Embed a list of texts using OpenAI embeddings.
+    Generate embeddings for a list of texts using OpenAI's embedding API.
 
-    Notes:
-    - For `text-embedding-3-small`, embedding dimension is 1536 by default.
+    Automatically retries on transient failures (max 3 attempts with exponential backoff).
+    Processes texts in batches for efficiency.
+
+    Args:
+        texts: List of text strings to embed.
+        model: Embedding model name. Defaults to settings.openai_embedding_model
+            (text-embedding-3-small).
+        batch_size: Number of texts to embed per API call. Defaults to 64.
+
+    Returns:
+        List of embedding vectors (each vector is a list of floats).
+        For text-embedding-3-small, each vector has 1536 dimensions.
+
+    Raises:
+        Exception: If OpenAI API call fails after all retry attempts.
     """
     logger.debug("embed_texts start texts=%d batch_size=%d model=%s", len(texts), batch_size, model)
 
