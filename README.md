@@ -23,29 +23,56 @@ The emphasis is on architecture, correctness, and reasoning, not on UI complexit
 ## Quick Start ⚡
 
 ```bash
-# 1. Install dependencies
+1. # Clone the repository
+git clone <REPO_URL>
+cd rag-helpcenter-chatbot
+
+# 2. Create and activate a virtual environment
+python -m venv .venv
+source .venv/bin/activate   # macOS / Linux
+# .venv\Scripts\activate    # Windows
+
+# 3. Install dependencies
 pip install -r requirements.txt
 
-# 2. Set up environment variables
+# 4. Set up environment variables
 cp .env.example .env
 # Edit .env with your OPENAI_API_KEY and PINECONE_API_KEY
 
-# 3. Ingest help center articles
+# 5. Ingest and index Help Center articles
 python -m app.rag.ingest --urls \
   "https://help.typeform.com/hc/en-us/articles/23541138531732-Create-multi-language-forms"
 
-# 4. Index to Pinecone
+# 6. Index to Pinecone
 python -m app.rag.index all \
   --chunks data/processed/create_multi-language_forms_chunks.jsonl
 
-# 5. Run the API
-uvicorn app.api.main:app --reload
+# 7. Run the API
+uvicorn app.main:app --reload
+# The API will be available at: http://127.0.0.1:8000
+
+# 8. Verify the service is running
+curl http://127.0.0.1:8000/health
+# Expected response: { "status": "ok" }
 
 # 6. Test it
-curl -X POST http://localhost:8000/chat \
+curl -X POST http://127.0.0.1:8000/cha \
   -H "Content-Type: application/json" \
   -d '{"question": "How do I force my form to open in Spanish?"}'
+# Expected response
+# {
+#   "answer": "To force Spanish in your Typeform form, add the `typeform-lang=es` parameter to the form URL...",
+#   "sources": [
+#     {
+#       "index": 1,
+#       "title": "Create multi-language forms",
+#       "section_heading": "Force translations based on URL parameters",
+#       "url": "https://help.typeform.com/..."
+#     }
+#   ]
+# }
 ```
+
 
 
 ## High-level Architecture
