@@ -147,11 +147,6 @@ def parse_help_center_article(html_path: Path, url: str) -> ParsedArticle:
 
     Returns:
         ParsedArticle with title and structured sections.
-
-    Notes:
-        - Logs warnings if no sections found or content is suspiciously short
-        - Adds "Overview" section for content before first heading
-        - Skips navigation elements (script, style, nav tags)
     """
     html = html_path.read_text(encoding="utf-8")
     soup = BeautifulSoup(html, "html.parser")

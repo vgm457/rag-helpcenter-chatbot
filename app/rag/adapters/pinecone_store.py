@@ -33,7 +33,7 @@ def ensure_index(dimension: int) -> None:
     Create the configured Pinecone index if it does not already exist.
 
     Args:
-    dimension: Vector dimensionality for the index.
+        dimension: Vector dimensionality for the index.
     """
     pc = get_pinecone_client()
     name = settings.pinecone_index_name
@@ -101,8 +101,8 @@ def query(
         A list of match dictionaries containing: id (str), score (float), metadata (dict)
 
     Raises:
-    Exception: Re-raises any exception encountered during querying,
-    after logging diagnostic information.
+        Exception: Re-raises any exception encountered during querying,
+        after logging diagnostic information.
     """
     logger.debug("pinecone_query top_k=%d namespace=%s", top_k, namespace)
     namespace = namespace or settings.pinecone_namespace

@@ -16,7 +16,6 @@ class FetchResult:
         normalized_url: Cleaned URL (tracking params removed).
         html_path: Path to cached HTML file on disk.
     """
-
     url: str
     normalized_url: str
     html_path: Path
